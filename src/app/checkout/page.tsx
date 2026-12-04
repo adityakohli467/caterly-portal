@@ -506,7 +506,28 @@ export default function CheckoutPage() {
       }
 
       setCurrentOrderId(response.data.order_id)
+
+      // If the order is fully covered (e.g. 100% discount coupon), skip payment entirely.
+      const backendTotal = parseFloat(
+        response.data.order?.order_total ?? response.data.order?.total ?? totals.total,
+      )
+      if (!isNaN(backendTotal) && Math.round(backendTotal * 100) <= 0) {
+        try {
+          await api.post("/store/payment/confirm-free", { order_id: response.data.order_id })
+          setIsOrderCompleted(true)
+          clearCart()
+          toast.success("Order placed successfully!")
+          const orderType = isSubscriptionOrder ? "subscription" : "normal"
+          router.push(`/payment/success?order_id=${response.data.order_id}&type=${orderType}`)
+          return
+        } catch (freeError: any) {
+          // Fall back to the normal payment flow if free confirmation fails
+          console.error("Free order confirmation failed:", freeError)
+        }
+      }
+
       setIsPaymentModalOpen(true)
+
     } catch (error: any) {
       console.error("Order creation error:", error)
       const errorMessage = error.response?.data?.message || error.message || "Failed to place order"
@@ -633,7 +654,16 @@ export default function CheckoutPage() {
                                     >
                                       <Minus className="w-3 h-3" />
                                     </button>
-                                    <span className="font-bold min-w-[20px] text-center text-sm">{item.quantity}</span>
+                                    <input
+                                      type="number"
+                                      min={item.min_quantity || 1}
+                                      value={item.quantity}
+                                      onChange={(e) => {
+                                        const val = parseInt(e.target.value)
+                                        if (!isNaN(val) && val >= (item.min_quantity || 1)) updateQuantity(cartItemId, val)
+                                      }}
+                                      className="font-bold w-12 text-center text-sm border border-gray-300 rounded px-1 py-0.5 focus:outline-none focus:border-[#E03A3E]"
+                                    />
                                     <button
                                       type="button"
                                       onClick={() => updateQuantity(cartItemId, item.quantity + 1)}
@@ -711,7 +741,16 @@ export default function CheckoutPage() {
                                 >
                                   <Minus className="w-4 h-4" />
                                 </button>
-                                <span className="font-bold text-lg min-w-[20px] text-center">{item.quantity}</span>
+                                <input
+                                  type="number"
+                                  min={item.min_quantity || 1}
+                                  value={item.quantity}
+                                  onChange={(e) => {
+                                    const val = parseInt(e.target.value)
+                                    if (!isNaN(val) && val >= (item.min_quantity || 1)) updateQuantity(cartItemId, val)
+                                  }}
+                                  className="font-bold text-lg w-14 text-center border border-gray-300 rounded-lg px-1 py-0.5 bg-white focus:outline-none focus:border-[#E03A3E]"
+                                />
                                 <button
                                   type="button"
                                   onClick={() => updateQuantity(cartItemId, item.quantity + 1)}
