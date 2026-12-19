@@ -7,6 +7,7 @@ import { useCartStore } from "@/store/cart"
 import { api } from "@/lib/api"
 import { toast } from "sonner"
 import { LoadingWithLogo } from "@/components/loading-with-logo"
+import { SinglePageCategory } from "@/components/shop/single-page-category"
 import { getProductImageUrl, getProductImageUrls } from "@/lib/product-utils"
 import { Search, ChevronRight, ChevronDown } from "lucide-react"
 import Link from "next/link"
@@ -44,6 +45,7 @@ interface Category {
   category_id: number
   category_name: string
   parent_category_id?: number | null
+  single_page_checkout?: boolean
   children?: Category[]
 }
 
@@ -251,6 +253,10 @@ function ShopPageContent() {
       : "All Products"
   const selectedCatName = rawCatName?.toLowerCase() === 'bbq' ? 'BBQ' : rawCatName
 
+  // Single page checkout layout: switched on per category in admin (Categories → Single Page Checkout)
+  const showSinglePage =
+    !debouncedSearch && !!selectedCategory && !!findCategoryById(selectedCategory)?.single_page_checkout
+
   const ProductCard = ({ product }: { product: Product }) => {
     const [currentImageIndex, setCurrentImageIndex] = useState(0)
     const [isHovered, setIsHovered] = useState(false)
@@ -409,7 +415,7 @@ function ShopPageContent() {
               {/* TOOLBAR */}
               <div className="flex flex-col md:flex-row items-center justify-between gap-6 mb-10 bg-gray-50/50 p-6 rounded-2xl border border-gray-100">
                 <div className="text-center md:text-left">
-                  <h2 className={`text-3xl font-extrabold text-gray-900 tracking-tight ${selectedCatName?.toLowerCase() === 'bbq' ? '' : 'capitalize'}`}>
+                  <h2 className={`text-3xl font-extrabold text-gray-900 tracking-tight ${showSinglePage ? 'uppercase' : selectedCatName?.toLowerCase() === 'bbq' ? '' : 'capitalize'}`}>
                     {selectedCatName || "All Products"}
                   </h2>
                   <div className="h-1 w-12 bg-[#E03A3E] mt-2 rounded-full mx-auto md:mx-0"></div>
@@ -426,7 +432,9 @@ function ShopPageContent() {
                 </div>
               </div>
 
-              {loading ? (
+              {showSinglePage ? (
+                <SinglePageCategory key={selectedCategory} categoryId={selectedCategory!} />
+              ) : loading ? (
                 <LoadingWithLogo message="Loading products..." size="lg" />
               ) : searchLoading ? (
                 <LoadingWithLogo message="Searching products..." size="md" />
